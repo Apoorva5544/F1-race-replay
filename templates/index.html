@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1 Race Replay | Premium Telemetry</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/styles.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header / Navigation -->
+        <header class="glass-panel">
+            <div class="logo">
+                <span class="f1-red">F1</span> REPLAY
+            </div>
+            <div class="race-selector">
+                <select id="year-select" class="glass-input">
+                    <option value="2024">2024</option>
+                    <option value="2023">2023</option>
+                    <option value="2022">2022</option>
+                </select>
+                <select id="race-select" class="glass-input">
+                    <option value="" disabled selected>Select Grand Prix</option>
+                </select>
+                <button id="load-race-btn" class="btn-primary">LOAD SESSION</button>
+            </div>
+            <div class="session-info">
+                <span id="current-session-name">NO SESSION LOADED</span>
+            </div>
+        </header>
+
+        <!-- Main Content Grid -->
+        <main class="main-grid">
+            <!-- Left Panel: Track Map -->
+            <section class="track-panel glass-panel">
+                <div class="panel-header">
+                    <h2>TRACK MAP</h2>
+                    <div class="live-indicator">LIVE REPLAY</div>
+                </div>
+                <div id="track-container">
+                    <!-- Plotly chart will go here -->
+                    <div id="track-plot"></div>
+                </div>
+                
+                <!-- Playback Controls -->
+                <div class="playback-controls">
+                    <div class="timeline-container">
+                        <input type="range" id="timeline-slider" min="0" max="100" value="0" class="slider">
+                        <div class="time-display">
+                            <span id="current-time">00:00:00</span> / <span id="total-time">00:00:00</span>
+                        </div>
+                    </div>
+                    <div class="control-buttons">
+                        <button id="btn-prev" class="control-btn">⏮</button>
+                        <button id="btn-play" class="control-btn play-btn">▶</button>
+                        <button id="btn-next" class="control-btn">⏭</button>
+                        <select id="speed-select" class="glass-input small">
+                            <option value="1">1x</option>
+                            <option value="2">2x</option>
+                            <option value="5">5x</option>
+                            <option value="10">10x</option>
+                            <option value="20">20x</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Panel: Telemetry & Standings -->
+            <aside class="sidebar">
+                <!-- Leaderboard -->
+                <div class="leaderboard-panel glass-panel">
+                    <div class="panel-header">
+                        <h2>STANDINGS</h2>
+                    </div>
+                    <div class="leaderboard-list" id="leaderboard-list">
+                        <!-- Driver items will be injected here -->
+                        <div class="loading-text">Select a race to view standings</div>
+                    </div>
+                </div>
+
+                <!-- Telemetry -->
+                <div class="telemetry-panel glass-panel">
+                    <div class="panel-header">
+                        <h2>TELEMETRY</h2>
+                        <span id="telemetry-driver-name">VER</span>
+                    </div>
+                    <div class="telemetry-grid">
+                        <div class="telemetry-item">
+                            <label>SPEED</label>
+                            <div class="value"><span id="tel-speed">0</span> <small>km/h</small></div>
+                            <div class="bar-container"><div id="bar-speed" class="bar" style="width: 0%"></div></div>
+                        </div>
+                        <div class="telemetry-item">
+                            <label>THROTTLE</label>
+                            <div class="value"><span id="tel-throttle">0</span> <small>%</small></div>
+                            <div class="bar-container"><div id="bar-throttle" class="bar" style="width: 0%"></div></div>
+                        </div>
+                        <div class="telemetry-item">
+                            <label>BRAKE</label>
+                            <div class="value"><span id="tel-brake">0</span> <small>%</small></div>
+                            <div class="bar-container"><div id="bar-brake" class="bar" style="width: 0%"></div></div>
+                        </div>
+                        <div class="telemetry-item">
+                            <label>GEAR</label>
+                            <div class="value big"><span id="tel-gear">N</span></div>
+                        </div>
+                        <div class="telemetry-item">
+                            <label>DRS</label>
+                            <div class="value"><span id="tel-drs" class="status-off">OFF</span></div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </main>
+    </div>
+
+    <div id="loading-overlay" class="hidden">
+        <div class="loader"></div>
+        <div class="loading-message">Fetching F1 Data... This may take a minute.</div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
