@@ -230,6 +230,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const carColors = [];
         const carText = [];
 
+        // Update Telemetry & Leaderboard
+        const currentPositions = [];
+
         Object.entries(telemetryData).forEach(([driver, info]) => {
             const dataPoint = info.data[index];
             if (dataPoint && dataPoint.X && dataPoint.Y) {
@@ -238,12 +241,27 @@ document.addEventListener('DOMContentLoaded', () => {
                 carColors.push(info.color || '#ffffff');
                 carText.push(driver);
 
+                // Collect position data for leaderboard update
+                // We calculate position dynamically based on LapNumber and Distance
+                if (dataPoint.LapNumber !== undefined && dataPoint.Distance !== undefined) {
+                    currentPositions.push({
+                        driver: driver,
+                        lap: dataPoint.LapNumber,
+                        distance: dataPoint.Distance
+                    });
+                }
+
                 // Update telemetry if this is the selected driver
                 if (driver === selectedDriver) {
                     updateTelemetryUI(dataPoint);
                 }
             }
         });
+
+        // Update Leaderboard Order
+        if (currentPositions.length > 0) {
+            updateLeaderboard(currentPositions);
+        }
 
         // Update the plot with new car positions
         // We add a scatter trace for cars if it doesn't exist, or update it
@@ -281,6 +299,43 @@ document.addEventListener('DOMContentLoaded', () => {
         const totalSeconds = index * 0.2;
         const date = new Date(totalSeconds * 1000);
         document.getElementById('current-time').textContent = date.toISOString().substr(11, 8);
+    }
+
+    function updateLeaderboard(positions) {
+        // Sort by LapNumber (desc), then Distance (desc)
+        positions.sort((a, b) => {
+            if (a.lap !== b.lap) return b.lap - a.lap;
+            return b.distance - a.distance;
+        });
+
+        // Assign rank based on sorted order
+        positions.forEach((p, index) => {
+            p.position = index + 1;
+        });
+
+        const list = document.getElementById('leaderboard-list');
+        const rows = Array.from(list.children);
+
+        // Create a map of driver rows for easy access
+        const rowMap = {};
+        rows.forEach(row => {
+            if (row.dataset.driver) {
+                rowMap[row.dataset.driver] = row;
+            }
+        });
+
+        // Simple reordering: just append them in the new order
+        // appendChild moves the element if it's already in the DOM
+        positions.forEach(p => {
+            const row = rowMap[p.driver];
+            if (row) {
+                // Update position number text
+                const posEl = row.querySelector('.pos');
+                if (posEl) posEl.textContent = p.position;
+
+                list.appendChild(row);
+            }
+        });
     }
 
     function updateTelemetryUI(data) {

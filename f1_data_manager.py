@@ -105,12 +105,23 @@ class F1DataManager:
                 # Ideally we want 'SessionTime', 'X', 'Y', 'Speed', 'Throttle', 'Brake', 'nGear', 'DRS'
                 # merging telemetry for all laps can be slow.
                 
-                # Optimization: For a full race replay, we might just want to load the pre-computed telemetry 
-                # if available, or iterate lap by lap.
-                # fastf1.api.car_data and fastf1.api.pos_data might be lower level but faster?
-                # Sticking to the standard API for safety first.
+                # We need to merge with lap data to get Position? 
+                # Actually, get_telemetry() on laps usually doesn't include Position.
+                # We might need to merge it manually or use a different approach.
+                # For now, let's try to see if we can get it. 
+                # If not, we might have to stick to static or lap-based.
+                # But wait, we can just merge the lap 'Position' into the telemetry based on the lap number?
                 
                 telemetry = driver_laps.get_telemetry()
+                
+                # Merge Position from laps
+                # driver_laps has 'LapNumber' and 'Position'
+                # telemetry has 'LapNumber' (usually)
+                
+                if 'Position' not in telemetry.columns and 'LapNumber' in telemetry.columns:
+                    # Create a mapping of LapNumber to Position
+                    lap_pos_map = driver_laps[['LapNumber', 'Position']].set_index('LapNumber')['Position'].to_dict()
+                    telemetry['Position'] = telemetry['LapNumber'].map(lap_pos_map)
                 
                 # Downsample to manageable size (e.g., 10Hz or 5Hz)
                 # Original is often ~4-20Hz depending on source
@@ -120,24 +131,32 @@ class F1DataManager:
                 telemetry['SessionTime'] = pd.to_timedelta(telemetry['SessionTime'])
                 telemetry = telemetry.set_index('SessionTime')
                 
-                # Select only the columns we need for resampling
-                cols_to_resample = ['X', 'Y', 'Speed', 'Throttle', 'Brake', 'nGear', 'DRS']
+                # Select columns
+                telemetry_cols = ['X', 'Y', 'Speed', 'Throttle', 'Brake', 'nGear', 'DRS']
+                position_cols = ['LapNumber', 'Distance']
                 
-                # Ensure we only try to process columns that exist
-                available_cols = [c for c in cols_to_resample if c in telemetry.columns]
+                # Ensure columns exist
+                avail_tel_cols = [c for c in telemetry_cols if c in telemetry.columns]
+                avail_pos_cols = [c for c in position_cols if c in telemetry.columns]
                 
-                # Create a subset for resampling
-                telemetry_subset = telemetry[available_cols].copy()
+                # 1. Process Telemetry (Interpolate)
+                tel_subset = telemetry[avail_tel_cols].copy()
+                for col in avail_tel_cols:
+                    tel_subset[col] = pd.to_numeric(tel_subset[col], errors='coerce')
                 
-                # Convert to numeric, coercing errors to NaN
-                for col in available_cols:
-                    telemetry_subset[col] = pd.to_numeric(telemetry_subset[col], errors='coerce')
+                resampled_tel = tel_subset.resample('200ms').mean().interpolate()
                 
-                # Add SessionTime back for indexing if it was lost (it's the index now)
-                # Resample
-                resampled = telemetry_subset.resample('200ms').mean().interpolate()
+                # 2. Process Position Data (Forward Fill to avoid interpolation artifacts on lap boundaries)
+                pos_subset = telemetry[avail_pos_cols].copy()
+                for col in avail_pos_cols:
+                    pos_subset[col] = pd.to_numeric(pos_subset[col], errors='coerce')
+                    
+                resampled_pos = pos_subset.resample('200ms').ffill()
                 
-                driver_data = resampled[available_cols].reset_index()
+                # Combine
+                resampled = pd.concat([resampled_tel, resampled_pos], axis=1)
+                
+                driver_data = resampled.reset_index()
                 
                 # Convert Timedelta to seconds for easier JS handling
                 driver_data['SessionTime'] = driver_data['SessionTime'].dt.total_seconds()
@@ -149,7 +168,7 @@ class F1DataManager:
                 team_color = driver_info['TeamColor']
                 color = '#' + team_color if team_color else '#ffffff'
                 
-                all_driver_data[driver] = {
+                all_driver_data[driver_info['Abbreviation']] = {
                     'color': color,
                     'team': driver_info['TeamName'],
                     'name': driver_info['Abbreviation'],
